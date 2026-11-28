@@ -28,16 +28,22 @@ def joindre_fiche(nom, question, limites):
 def poser(question, messages, service, modele, limites, confirmer, signaler):
     """Ajoute la question aux messages, exécute les appels d’outil et renvoie la réponse du modèle."""
     messages.append({"role": "user", "content": question})
+    appels = 0
     while True:
         reponse = client.envoyer(service, modele, messages, outils.DEFINITIONS)
         message = reponse.choices[0].message
         messages.append(message.model_dump(exclude_none=True))  # objet du SDK converti en dictionnaire
         if not message.tool_calls:
             return message.content or ""  # content vaut None sans texte : or "" donne alors ""
-        # À faire (étape 4) : arrêter la question au-delà du nombre d’appels d’outil fixé.
         for appel in message.tool_calls:
-            resultat = executer_et_signaler(appel, limites, confirmer, signaler)
+            appels += 1
+            if appels > limites["appels_outil_max"]:
+                resultat = "Non exécuté : nombre maximal d’appels d’outil atteint."
+            else:
+                resultat = executer_et_signaler(appel, limites, confirmer, signaler)
             messages.append({"role": "tool", "tool_call_id": appel.id, "content": resultat})
+        if appels > limites["appels_outil_max"]:
+            raise LimiteAtteinte(f"Question arrêtée : {limites['appels_outil_max']} appels d’outil au plus par question.")
 
 
 def executer_et_signaler(appel, limites, confirmer, signaler):
