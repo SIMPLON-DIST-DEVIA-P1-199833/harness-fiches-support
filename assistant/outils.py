@@ -16,7 +16,21 @@ DEFINITIONS = [
             },
         },
     },
-    # À faire (étape 4) : décrire l’outil ecrire_fiche.
+    {
+        "type": "function",
+        "function": {
+            "name": "ecrire_fiche",
+            "description": "Enregistre une fiche de procédure en Markdown. L’utilisateur confirme avant d’écraser une fiche existante.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "nom": {"type": "string", "description": "Nom du fichier, par exemple suspendre-compte.md"},
+                    "contenu": {"type": "string", "description": "Contenu Markdown complet de la fiche"},
+                },
+                "required": ["nom", "contenu"],
+            },
+        },
+    },
 ]
 
 
@@ -53,8 +67,13 @@ def lire_fiche(nom, limites):
 
 def ecrire_fiche(nom, contenu, limites, confirmer):
     """Enregistre la fiche ; confirmer(nom) décide d’un écrasement. Lève AccesRefuse sinon."""
-    # À faire (étape 4) : contrôler le chemin et la taille, demander confirmation avant d’écraser.
-    raise NotImplementedError("Étape 4 : ecrire_fiche")
+    chemin = chemin_autorise(nom, limites)
+    if len(contenu.encode("utf-8")) > limites["taille_max_ko"] * 1024:
+        raise AccesRefuse(f"Refusé : le contenu de {nom} dépasse {limites['taille_max_ko']} Ko.")
+    if chemin.exists() and not confirmer(nom):
+        raise AccesRefuse(f"Refusé : écrasement de {nom} non confirmé, la fiche est inchangée.")
+    chemin.write_text(contenu, encoding="utf-8")
+    return f"Fiche {nom} enregistrée."
 
 
 def executer(appel, limites, confirmer):
@@ -66,6 +85,8 @@ def executer(appel, limites, confirmer):
     try:
         if appel.function.name == "lire_fiche":
             return lire_fiche(arguments["nom"], limites)
+        if appel.function.name == "ecrire_fiche":
+            return ecrire_fiche(arguments["nom"], arguments["contenu"], limites, confirmer)
     except (KeyError, TypeError):  # KeyError : argument absent ; TypeError : arguments qui ne sont pas un dictionnaire
         raise AccesRefuse(f"Refusé : arguments incomplets pour {appel.function.name}.")
     raise AccesRefuse(f"Refusé : l’outil {appel.function.name} n’existe pas.")
